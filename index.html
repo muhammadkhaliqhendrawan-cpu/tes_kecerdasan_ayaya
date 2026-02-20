@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🧠 Tes Kecerdasan Ayaya</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background:#0a0a1a;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    min-height:100vh; font-family:'Press Start 2P',monospace; color:#fff; overflow:hidden;
+  }
+  h1 {
+    font-size:18px; color:#ff6ec7;
+    text-shadow:0 0 20px #ff6ec7,0 0 40px #ff6ec7;
+    margin-bottom:16px; letter-spacing:2px;
+  }
+  #score-display { font-size:10px; color:#a0f0ff; margin-bottom:12px; text-shadow:0 0 10px #a0f0ff; }
+  #game-wrapper { display:flex; gap:24px; align-items:flex-start; }
+  canvas#grid {
+    display:block; border:3px solid #ff6ec7;
+    box-shadow:0 0 30px #ff6ec780,0 0 60px #ff6ec730;
+    border-radius:4px; cursor:pointer;
+  }
+  #side-panel { display:flex; flex-direction:column; gap:12px; align-items:center; }
+  .piece-slot {
+    width:100px; height:100px; border:2px solid #444; border-radius:4px;
+    background:#111; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; transition:border-color .2s;
+  }
+  .piece-slot.selected { border-color:#ff6ec7; box-shadow:0 0 12px #ff6ec780; }
+  canvas.piece-canvas { display:block; }
+  #message {
+    font-size:9px; color:#ffd700; text-align:center;
+    margin-top:10px; min-height:20px; text-shadow:0 0 10px #ffd700;
+  }
+  #hint { font-size:7px; color:#555; text-align:center; line-height:1.9; }
+
+  /* CHEAT BUTTON */
+  #cheat-btn {
+    font-family:'Press Start 2P',monospace; font-size:7px; padding:8px 10px;
+    background:transparent; color:#3a3a3a; border:1px solid #2a2a2a;
+    border-radius:4px; cursor:pointer; transition:all .25s; margin-top:2px;
+  }
+  #cheat-btn:hover { color:#ffd700; border-color:#ffd700; box-shadow:0 0 10px #ffd70040; text-shadow:0 0 8px #ffd700; }
+
+  /* PASSWORD MODAL */
+  #pw-modal {
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,.88);
+    z-index:200; align-items:center; justify-content:center;
+  }
+  #pw-modal.show { display:flex; animation:fadeIn .25s ease; }
+  #pw-box {
+    background:#0d0d20; border:2px solid #ff6ec7;
+    box-shadow:0 0 50px #ff6ec750,0 0 100px #ff6ec720;
+    border-radius:12px; padding:40px 36px;
+    display:flex; flex-direction:column; align-items:center; gap:20px; min-width:310px;
+  }
+  #pw-lock-icon { font-size:32px; animation:float 2s ease-in-out infinite; }
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+  #pw-title { font-size:9px; color:#ff6ec7; text-shadow:0 0 12px #ff6ec7; text-align:center; line-height:2.2; }
+  #pw-input {
+    font-family:'Press Start 2P',monospace; font-size:20px; letter-spacing:10px;
+    background:#111827; border:2px solid #333; color:#ffd700;
+    text-shadow:0 0 8px #ffd700; padding:14px 16px; border-radius:6px;
+    width:100%; text-align:center; outline:none; transition:border-color .2s;
+  }
+  #pw-input:focus { border-color:#ff6ec7; box-shadow:0 0 10px #ff6ec730; }
+  #pw-input.wrong { border-color:#ff4d4d !important; box-shadow:0 0 10px #ff4d4d50 !important; animation:shake .35s ease; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-10px)} 50%{transform:translateX(10px)} 80%{transform:translateX(-5px)} }
+  #pw-error { font-size:7px; color:#ff4d4d; text-shadow:0 0 8px #ff4d4d; min-height:14px; text-align:center; }
+  #pw-buttons { display:flex; gap:14px; }
+  .pw-btn {
+    font-family:'Press Start 2P',monospace; font-size:8px; padding:11px 20px;
+    border:none; border-radius:5px; cursor:pointer; transition:transform .1s,box-shadow .1s;
+  }
+  .pw-btn:hover { transform:scale(1.07); }
+  #pw-confirm { background:#ff6ec7; color:#0a0a1a; box-shadow:0 0 14px #ff6ec760; }
+  #pw-cancel { background:#1e1e2e; color:#777; border:1px solid #333; }
+
+  /* WIN OVERLAY */
+  #win-overlay {
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,.92);
+    z-index:100; align-items:center; justify-content:center; flex-direction:column; gap:10px;
+  }
+  #win-overlay.show { display:flex; animation:fadeIn .5s ease; }
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+  #pixel-art-canvas { image-rendering:pixelated; }
+
+  #win-text {
+    font-size:13px; color:#ff6ec7;
+    text-shadow:0 0 20px #ff6ec7,0 0 40px #ff6ec750;
+    animation:pulse 1s infinite; margin-top:4px;
+  }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.75;transform:scale(1.06)} }
+
+  #restart-btn {
+    font-family:'Press Start 2P',monospace; font-size:10px; padding:12px 28px;
+    background:#ff6ec7; color:#0a0a1a; border:none; border-radius:5px;
+    cursor:pointer; transition:transform .1s; box-shadow:0 0 18px #ff6ec760;
+    margin-top:8px;
+  }
+  #restart-btn:hover { transform:scale(1.06); }
+</style>
+</head>
+<body>
+
+<h1>🧠 TES KECERDASAN AYAYA 🧠</h1>
+<div id="score-display">SCORE: <span id="score">0</span></div>
+
+<div id="game-wrapper">
+  <div>
+    <canvas id="grid" width="360" height="360"></canvas>
+  </div>
+  <div id="side-panel">
+    <div class="piece-slot" id="slot0"><canvas class="piece-canvas" id="pc0" width="90" height="90"></canvas></div>
+    <div class="piece-slot" id="slot1"><canvas class="piece-canvas" id="pc1" width="90" height="90"></canvas></div>
+    <div class="piece-slot" id="slot2"><canvas class="piece-canvas" id="pc2" width="90" height="90"></canvas></div>
+    <div id="hint">Pilih piece<br>lalu klik grid!</div>
+    <button id="cheat-btn" onclick="openPwModal()">🔑 SKIP</button>
+  </div>
+</div>
+
+<div id="message">Pilih sebuah piece dari kanan!</div>
+
+<!-- PASSWORD MODAL -->
+<div id="pw-modal">
+  <div id="pw-box">
+    <div id="pw-lock-icon">🔐</div>
+    <div id="pw-title">MASUKKAN<br>PASSWORD</div>
+    <input id="pw-input" type="password" maxlength="6" placeholder="······"
+      autocomplete="off" oninput="clearPwError()" onkeydown="if(event.key==='Enter') confirmPw()"/>
+    <div id="pw-error"></div>
+    <div id="pw-buttons">
+      <button class="pw-btn" id="pw-cancel" onclick="closePwModal()">BATAL</button>
+      <button class="pw-btn" id="pw-confirm" onclick="confirmPw()">OK ✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- WIN OVERLAY -->
+<div id="win-overlay">
+  <canvas id="pixel-art-canvas"></canvas>
+  <div id="win-text">💖 I LOVE YOU 💖</div>
+  <button id="restart-btn" onclick="restartGame()">MAIN LAGI!</button>
+</div>
+
+<script>
+const COLS=9, ROWS=9, CELL=40;
+const gridCanvas=document.getElementById('grid');
+const ctx=gridCanvas.getContext('2d');
+
+let grid=Array.from({length:ROWS},()=>Array(COLS).fill(null));
+let pieces=[null,null,null];
+let selectedPiece=-1;
+let score=0;
+let hoverCell=null;
+
+const SHAPES=[
+  {cells:[[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2]]},
+  {cells:[[0,0],[0,1],[0,2]]},
+  {cells:[[0,0],[1,0],[2,0]]},
+  {cells:[[0,0],[0,1],[1,0],[1,1]]},
+  {cells:[[0,0],[0,1],[0,2],[0,3]]},
+  {cells:[[0,0],[1,0],[2,0],[3,0]]},
+  {cells:[[0,0],[0,1]]},
+  {cells:[[0,0],[1,0]]},
+  {cells:[[0,0],[0,1],[1,1],[1,2]]},
+  {cells:[[0,1],[0,2],[1,0],[1,1]]},
+  {cells:[[0,0],[1,0],[1,1],[1,2]]},
+  {cells:[[0,2],[1,0],[1,1],[1,2]]},
+  {cells:[[0,1],[1,0],[1,1],[2,1]]},
+  {cells:[[0,0]]},
+  {cells:[[0,0],[0,1],[0,2],[1,2],[2,2]]},
+];
+
+const COLORS=['#ff6ec7','#ff4d4d','#ffd700','#7fff7f','#4daaff','#bf7fff','#ff9966','#4dffd2','#ff66b3','#66ffcc'];
+
+function randColor(){return COLORS[Math.floor(Math.random()*COLORS.length)];}
+function randShape(){return SHAPES[Math.floor(Math.random()*SHAPES.length)];}
+function generatePiece(){return{shape:randShape(),color:randColor()};}
+
+function refillPieces(){
+  for(let i=0;i<3;i++) if(!pieces[i]) pieces[i]=generatePiece();
+  drawPiecePanels();
+}
+
+function drawGrid(){
+  ctx.clearRect(0,0,gridCanvas.width,gridCanvas.height);
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      const x=c*CELL,y=r*CELL;
+      ctx.fillStyle=grid[r][c]||'#111827';
+      ctx.fillRect(x+1,y+1,CELL-2,CELL-2);
+      if(grid[r][c]){
+        ctx.fillStyle='rgba(255,255,255,0.2)';
+        ctx.fillRect(x+2,y+2,CELL-4,4);
+        ctx.fillStyle='rgba(0,0,0,0.2)';
+        ctx.fillRect(x+2,y+CELL-6,CELL-4,4);
+      }
+      ctx.strokeStyle='#1e2a3a'; ctx.lineWidth=1;
+      ctx.strokeRect(x+.5,y+.5,CELL,CELL);
+    }
+  }
+  if(selectedPiece>=0&&pieces[selectedPiece]&&hoverCell){
+    const p=pieces[selectedPiece];
+    const[hr,hc]=hoverCell;
+    const ok=canPlace(p,hr,hc);
+    p.shape.cells.forEach(([dr,dc])=>{
+      const r=hr+dr,c=hc+dc;
+      if(r>=0&&r<ROWS&&c>=0&&c<COLS){
+        ctx.fillStyle=ok?p.color+'aa':'#ff000050';
+        ctx.fillRect(c*CELL+2,r*CELL+2,CELL-4,CELL-4);
+      }
+    });
+  }
+}
+
+function canPlace(piece,row,col){
+  return piece.shape.cells.every(([dr,dc])=>{
+    const r=row+dr,c=col+dc;
+    return r>=0&&r<ROWS&&c>=0&&c<COLS&&!grid[r][c];
+  });
+}
+
+function placePiece(piece,row,col){
+  piece.shape.cells.forEach(([dr,dc])=>{grid[row+dr][col+dc]=piece.color;});
+}
+
+function clearLines(){
+  let cleared=0;
+  const rowsToClear=[];
+  for(let r=0;r<ROWS;r++) if(grid[r].every(c=>c!==null)) rowsToClear.push(r);
+  const colsToClear=[];
+  for(let c=0;c<COLS;c++) if(grid.every(row=>row[c]!==null)) colsToClear.push(c);
+  rowsToClear.forEach(r=>{for(let c=0;c<COLS;c++) grid[r][c]=null; cleared++;});
+  colsToClear.forEach(c=>{for(let r=0;r<ROWS;r++) grid[r][c]=null; cleared++;});
+  if(cleared>0){
+    score+=cleared*100;
+    document.getElementById('score').textContent=score;
+    showMessage(cleared===1?'NICE! +100':`COMBO x${cleared}! +${cleared*100}`);
+  }
+}
+
+function isGridFull(){return grid.every(row=>row.every(c=>c!==null));}
+
+function showMessage(msg){
+  document.getElementById('message').textContent=msg;
+  setTimeout(()=>{document.getElementById('message').textContent='';},1600);
+}
+
+function drawPiecePanels(){
+  for(let i=0;i<3;i++){
+    const pc=document.getElementById('pc'+i);
+    const pctx=pc.getContext('2d');
+    pctx.clearRect(0,0,90,90);
+    document.getElementById('slot'+i).classList.toggle('selected',selectedPiece===i);
+    if(!pieces[i]) continue;
+    const p=pieces[i];
+    const maxR=Math.max(...p.shape.cells.map(([r])=>r));
+    const maxC=Math.max(...p.shape.cells.map(([,c])=>c));
+    const size=Math.min(80/(maxR+1),80/(maxC+1),24);
+    const offX=(90-(maxC+1)*size)/2;
+    const offY=(90-(maxR+1)*size)/2;
+    p.shape.cells.forEach(([r,c])=>{
+      pctx.fillStyle=p.color;
+      pctx.fillRect(offX+c*size+1,offY+r*size+1,size-2,size-2);
+      pctx.fillStyle='rgba(255,255,255,0.25)';
+      pctx.fillRect(offX+c*size+2,offY+r*size+2,size-4,3);
+    });
+  }
+}
+
+for(let i=0;i<3;i++){
+  document.getElementById('slot'+i).addEventListener('click',()=>{
+    if(!pieces[i]) return;
+    selectedPiece=selectedPiece===i?-1:i;
+    drawPiecePanels();
+    showMessage(selectedPiece>=0?'Klik grid untuk menaruh!':'Dibatalkan.');
+  });
+}
+
+gridCanvas.addEventListener('mousemove',e=>{
+  const rect=gridCanvas.getBoundingClientRect();
+  hoverCell=[Math.floor((e.clientY-rect.top)/CELL),Math.floor((e.clientX-rect.left)/CELL)];
+  drawGrid();
+});
+gridCanvas.addEventListener('mouseleave',()=>{hoverCell=null;drawGrid();});
+
+gridCanvas.addEventListener('click',e=>{
+  if(selectedPiece<0||!pieces[selectedPiece]) return;
+  const rect=gridCanvas.getBoundingClientRect();
+  const c=Math.floor((e.clientX-rect.left)/CELL);
+  const r=Math.floor((e.clientY-rect.top)/CELL);
+  const p=pieces[selectedPiece];
+  if(!canPlace(p,r,c)){showMessage('Tidak bisa di sini!');return;}
+  placePiece(p,r,c);
+  pieces[selectedPiece]=null;
+  selectedPiece=-1;
+  clearLines();
+  if(isGridFull()){drawGrid();drawPiecePanels();setTimeout(showWin,300);return;}
+  if(pieces.every(p=>p===null)) refillPieces();
+  drawGrid();
+  drawPiecePanels();
+});
+
+// ── PASSWORD ──────────────────────────────────────────────────────
+const SECRET='231605';
+
+function openPwModal(){
+  const input=document.getElementById('pw-input');
+  input.value=''; input.classList.remove('wrong');
+  document.getElementById('pw-error').textContent='';
+  document.getElementById('pw-modal').classList.add('show');
+  setTimeout(()=>input.focus(),120);
+}
+function closePwModal(){document.getElementById('pw-modal').classList.remove('show');}
+function clearPwError(){
+  document.getElementById('pw-input').classList.remove('wrong');
+  document.getElementById('pw-error').textContent='';
+}
+function confirmPw(){
+  const input=document.getElementById('pw-input');
+  if(input.value===SECRET){closePwModal();cheatFill();}
+  else{
+    input.classList.remove('wrong'); void input.offsetWidth;
+    input.classList.add('wrong');
+    document.getElementById('pw-error').textContent='❌ Password salah!';
+    input.value='';
+  }
+}
+function cheatFill(){
+  for(let r=0;r<ROWS;r++)
+    for(let c=0;c<COLS;c++)
+      grid[r][c]=COLORS[Math.floor(Math.random()*COLORS.length)];
+  selectedPiece=-1;
+  drawGrid(); drawPiecePanels();
+  showMessage('✨ CHEAT ACTIVATED!');
+  setTimeout(showWin,700);
+}
+
+// ── WIN SCREEN – HEART PIXEL ART ─────────────────────────────────
+// 13x11 heart shape (1=filled, 0=empty)
+const HEART = [
+  [0,1,1,0,0,0,1,1,0,0,0,1,1,0],
+  [1,1,1,1,0,1,1,1,1,0,1,1,1,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [0,1,1,1,1,1,1,1,1,1,1,1,1,0],
+  [0,0,1,1,1,1,1,1,1,1,1,1,0,0],
+  [0,0,0,1,1,1,1,1,1,1,1,0,0,0],
+  [0,0,0,0,1,1,1,1,1,1,0,0,0,0],
+  [0,0,0,0,0,1,1,1,1,0,0,0,0,0],
+  [0,0,0,0,0,0,1,1,0,0,0,0,0,0],
+  [0,0,0,0,0,0,0,1,0,0,0,0,0,0],
+];
+
+function showWin(){
+  const overlay=document.getElementById('win-overlay');
+  overlay.classList.add('show');
+  const cv=document.getElementById('pixel-art-canvas');
+  const scale=28;
+  cv.width=HEART[0].length*scale;
+  cv.height=HEART.length*scale;
+  const wctx=cv.getContext('2d');
+  const rainbow=['#ff6ec7','#ff4d4d','#ff8080','#ffd700','#ffb3d9','#ff69b4','#ff1493','#ff99cc','#ffaadd','#ff6699'];
+  let frame=0;
+  function animate(){
+    wctx.clearRect(0,0,cv.width,cv.height);
+    HEART.forEach((row,r)=>{
+      row.forEach((on,c)=>{
+        if(!on) return;
+        const colorIdx=(r*2+c+frame)%rainbow.length;
+        wctx.fillStyle=rainbow[colorIdx];
+        wctx.fillRect(c*scale+1,r*scale+1,scale-2,scale-2);
+        // top shine
+        wctx.fillStyle='rgba(255,255,255,0.35)';
+        wctx.fillRect(c*scale+3,r*scale+3,scale-6,5);
+        // bottom shadow
+        wctx.fillStyle='rgba(0,0,0,0.18)';
+        wctx.fillRect(c*scale+3,r*scale+scale-8,scale-6,5);
+      });
+    });
+    frame++;
+    if(overlay.classList.contains('show')) requestAnimationFrame(animate);
+  }
+  animate();
+}
+
+function restartGame(){
+  grid=Array.from({length:ROWS},()=>Array(COLS).fill(null));
+  pieces=[null,null,null]; selectedPiece=-1; score=0; hoverCell=null;
+  document.getElementById('score').textContent='0';
+  document.getElementById('win-overlay').classList.remove('show');
+  refillPieces(); drawGrid();
+}
+
+refillPieces();
+drawGrid();
+</script>
+</body>
+</html>
